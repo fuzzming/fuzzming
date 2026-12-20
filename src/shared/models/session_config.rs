@@ -52,6 +52,14 @@ impl std::str::FromStr for PromptMode {
     }
 }
 
+/// Models named `agent/...` are answered by an external coding agent through files instead of an
+/// LLM API; they need no API key.
+pub const AGENT_MODEL_PREFIX: &str = "agent/";
+
+pub fn is_agent_model(model: &str) -> bool {
+    model.starts_with(AGENT_MODEL_PREFIX)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SessionConfig {
     pub model: String,

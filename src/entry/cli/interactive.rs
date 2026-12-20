@@ -7,7 +7,7 @@ use walkdir::WalkDir;
 
 use crate::entry::cli::arg_parser::RunArgs;
 use crate::entry::cli::ui::CliUi;
-use crate::shared::models::PromptMode;
+use crate::shared::models::{is_agent_model, PromptMode};
 
 const CONFIG_FILE_NAME: &str = "fuzzming.config";
 
@@ -70,10 +70,11 @@ fn resolve_from_config_only(stored: &ConfigFile) -> Result<ResolvedCliConfig> {
         .model
         .clone()
         .ok_or_else(|| anyhow!("fuzzming.config is missing 'model'"))?;
-    let llm_key = stored
-        .llm_key
-        .clone()
-        .ok_or_else(|| anyhow!("fuzzming.config is missing 'llm_key'"))?;
+    let llm_key = match stored.llm_key.clone() {
+        Some(k) => k,
+        None if is_agent_model(&model) => String::new(),
+        None => return Err(anyhow!("fuzzming.config is missing 'llm_key'")),
+    };
     let workspace_root = stored
         .workspace_root
         .clone()
@@ -97,10 +98,11 @@ fn resolve_with_defaults(args: &RunArgs) -> Result<ResolvedCliConfig> {
         .model
         .clone()
         .ok_or_else(|| anyhow!("--defaults requires --model or LLM_MODEL env var"))?;
-    let llm_key = args
-        .llm_key
-        .clone()
-        .ok_or_else(|| anyhow!("--defaults requires --llm-key or LLM_KEY env var"))?;
+    let llm_key = match args.llm_key.clone() {
+        Some(k) => k,
+        None if is_agent_model(&model) => String::new(),
+        None => return Err(anyhow!("--defaults requires --llm-key or LLM_KEY env var")),
+    };
     let workspace_root = args
         .workspace_root
         .clone()
@@ -132,11 +134,11 @@ fn resolve_from_args(args: &RunArgs, stored: &ConfigFile) -> Result<ResolvedCliC
         .or_else(|| stored.model.clone())
         .ok_or_else(|| anyhow!("missing LLM model"))?;
 
-    let llm_key = args
-        .llm_key
-        .clone()
-        .or_else(|| stored.llm_key.clone())
-        .ok_or_else(|| anyhow!("missing LLM key"))?;
+    let llm_key = match args.llm_key.clone().or_else(|| stored.llm_key.clone()) {
+        Some(k) => k,
+        None if is_agent_model(&model) => String::new(),
+        None => return Err(anyhow!("missing LLM key")),
+    };
 
     let max_rounds = args.max_rounds.or(stored.max_rounds).unwrap_or(10);
 
@@ -243,25 +245,30 @@ fn prompt_for_config(
 
     let prompt_mode = tier_input.trim().parse::<PromptMode>().unwrap_or_default();
 
-    let llm_key_hint = if stored.llm_key.is_some() {
-        "(leave blank to keep saved key)"
+    let llm_key = if is_agent_model(&model) {
+        // Agent handoff needs no API key.
+        stored.llm_key.clone().unwrap_or_default()
     } else {
-        "(required)"
-    };
+        let llm_key_hint = if stored.llm_key.is_some() {
+            "(leave blank to keep saved key)"
+        } else {
+            "(required)"
+        };
 
-    ui.divider();
-    let llm_key_input = Input::<String>::new()
-        .with_prompt(ui.question(&format!("LLM key {llm_key_hint}")))
-        .allow_empty(true)
-        .interact_text()?;
+        ui.divider();
+        let llm_key_input = Input::<String>::new()
+            .with_prompt(ui.question(&format!("LLM key {llm_key_hint}")))
+            .allow_empty(true)
+            .interact_text()?;
 
-    let llm_key = if llm_key_input.trim().is_empty() {
-        stored
-            .llm_key
-            .clone()
-            .ok_or_else(|| anyhow!("missing LLM key"))?
-    } else {
-        llm_key_input
+        if llm_key_input.trim().is_empty() {
+            stored
+                .llm_key
+                .clone()
+                .ok_or_else(|| anyhow!("missing LLM key"))?
+        } else {
+            llm_key_input
+        }
     };
 
     let max_rounds_default = args.max_rounds.or(stored.max_rounds).unwrap_or(10);

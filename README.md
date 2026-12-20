@@ -145,6 +145,16 @@ fuzzming run --targets src/Vault.sol --defaults
 
 ---
 
+### Agent mode (no API key)
+
+Use a model name starting with `agent/` (for example `--model agent/handoff`) and FuzzMing makes no API calls. Instead it writes each LLM prompt to `.fuzzming/agent_llm/request-NNNN.json` and waits for `response-NNNN.txt` (or `response-NNNN.error`). A coding agent, or any script, answers the requests, so the same prompts, rules, retries and reports apply with no key. Requests are numbered; several can be pending at once when more than one contract is fuzzed. Responses must be written atomically (write `*.txt.tmp`, then rename). The wait per request defaults to 1 hour; override with `FUZZMING_AGENT_TIMEOUT_SECS`. See the [fuzzming-skill](https://github.com/fuzzming/fuzzming-skill) repo for a skill that drives this.
+
+```bash
+fuzzming run --model agent/handoff --targets src/Vault.sol --max-rounds 5 --defaults
+```
+
+---
+
 ## fuzzming.config
 
 On first run FuzzMing creates a `fuzzming.config` file in the current directory:
