@@ -147,10 +147,12 @@ fuzzming run --targets src/Vault.sol --defaults
 
 ### Agent mode (no API key)
 
-Use a model name starting with `agent/` (for example `--model agent/handoff`) and FuzzMing makes no API calls. Instead it writes each LLM prompt to `.fuzzming/agent_llm/request-NNNN.json` and waits for `response-NNNN.txt` (or `response-NNNN.error`). A coding agent, or any script, answers the requests, so the same prompts, rules, retries and reports apply with no key. Requests are numbered; several can be pending at once when more than one contract is fuzzed. Responses must be written atomically (write `*.txt.tmp`, then rename). The wait per request defaults to 1 hour; override with `FUZZMING_AGENT_TIMEOUT_SECS`. See the [fuzzming-skill](https://github.com/fuzzming/fuzzming-skill) repo for a skill that drives this.
+`--agent` makes FuzzMing skip the LLM API entirely. Instead of calling a model, it writes each prompt to `.fuzzming/agent_llm/request-NNNN.json` and waits for `response-NNNN.txt` (or `response-NNNN.error` to fail the call). A coding agent, or any script, answers the requests, so the same prompts, rules, retries and reports apply with no key. `--model` and `--llm-key` are not needed (and are ignored with a warning if given).
+
+Requests are numbered; several can be pending at once when more than one contract is fuzzed. Responses must be written atomically (write `response-NNNN.txt.tmp`, then rename). Each request waits up to `--agent-timeout-secs` (default 3600). Settings can be saved in `fuzzming.config` as `agent=true`. See the [fuzzming-skill](https://github.com/fuzzming/fuzzming-skill) repo for a skill that drives this.
 
 ```bash
-fuzzming run --model agent/handoff --targets src/Vault.sol --max-rounds 5 --defaults
+fuzzming run --agent --targets src/Vault.sol --max-rounds 5 --defaults
 ```
 
 ---
@@ -220,6 +222,8 @@ Start a fuzzing session against one or more contracts. Loads `fuzzming.config` i
 | `--defaults` | false | Skip all prompts; use flags and env vars |
 | `--from-config` | false | Skip all prompts; read everything from `fuzzming.config` |
 | `--interactive` | false | Force interactive prompts even when config exists |
+| `--agent` | false | Answer LLM calls through files instead of an API (no `--model`/`--llm-key` needed) |
+| `--agent-timeout-secs <N>` | 3600 | With `--agent`: seconds to wait for each response |
 | `--demo` | false | Mock run: full UI, no LLM calls, no tokens spent |
 | `--verbose` | false | Enable verbose trace logs |
 

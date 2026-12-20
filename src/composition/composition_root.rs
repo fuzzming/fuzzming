@@ -21,7 +21,7 @@ use crate::reader::adapters::outbound::{FileSystemReader, SolidityContractReader
 use crate::reader::use_cases::ReadUseCase;
 use crate::reporter::adapters::inbound::Reporter;
 use crate::reporter::adapters::outbound::TerminalOutput;
-use crate::shared::models::{is_agent_model, SessionConfig};
+use crate::shared::models::SessionConfig;
 use crate::shared::ports::OrchestratorPort;
 
 pub struct CompositionRoot;
@@ -34,30 +34,25 @@ impl CompositionRoot {
         let prompt_mode = config.prompt_mode.clone();
 
         // Single shared LLM client — used by both the generator and the security analyzer.
-        // `agent/...` models hand every call to an external coding agent through files in
-        // `.fuzzming/agent_llm/` (no API key); anything else goes to the provider API.
-        let llm_client: Arc<dyn crate::generator::ports::outbound::LlmClientPort> =
-            if is_agent_model(&model) {
-                let timeout_secs = std::env::var("FUZZMING_AGENT_TIMEOUT_SECS")
-                    .ok()
-                    .and_then(|v| v.parse::<u64>().ok())
-                    .unwrap_or(3600);
-                Arc::new(
-                    AgentHandoffClient::new(
-                        workspace.join(".fuzzming").join("agent_llm"),
-                        std::time::Duration::from_secs(timeout_secs),
-                    )
-                    .expect("cannot create the .fuzzming/agent_llm handoff directory"),
+        // With `--agent` every call is handed to an external coding agent through files in
+        // `.fuzzming/agent_llm/` (no API key); otherwise it goes to the provider API.
+        let llm_client: Arc<dyn crate::generator::ports::outbound::LlmClientPort> = if config.agent {
+            Arc::new(
+                AgentHandoffClient::new(
+                    workspace.join(".fuzzming").join("agent_llm"),
+                    std::time::Duration::from_secs(config.agent_timeout_secs),
                 )
-            } else {
-                Arc::new(LiteLlmClient::new(
-                    &model,
-                    Some(api_key.as_str()),
-                    Some(0.1),
-                    config.max_tokens,
-                    config.llm_timeout_secs,
-                ))
-            };
+                .expect("cannot create the .fuzzming/agent_llm handoff directory"),
+            )
+        } else {
+            Arc::new(LiteLlmClient::new(
+                &model,
+                Some(api_key.as_str()),
+                Some(0.1),
+                config.max_tokens,
+                config.llm_timeout_secs,
+            ))
+        };
 
         // Generator: LLM-based test generation adapter.
         let generation_adapter = Box::new(LiteLlmGenerationAdapter::new(

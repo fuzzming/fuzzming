@@ -41,6 +41,9 @@ impl LiteLlmGenerationAdapter {
     }
 
     fn set_api_key(&self) {
+        if self.api_key.is_empty() {
+            return;
+        }
         if let Some(prefix) = self.model.split('/').next() {
             let env_var = format!("{}_API_KEY", prefix.to_uppercase());
             std::env::set_var(env_var, &self.api_key);

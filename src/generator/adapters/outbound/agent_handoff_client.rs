@@ -1,7 +1,6 @@
 //! `LlmClientPort` implementation that hands every LLM call to an external agent through files.
 //!
-//! Selected with a model name starting with `agent/` (for example `--model agent/handoff`); no
-//! API key is needed. For each call the client:
+//! Selected with `fuzzming run --agent`; no model or API key is needed. For each call the client:
 //!
 //! 1. writes `<dir>/request-NNNN.json` (atomically: temp file, then rename) containing the system
 //!    and user prompt, and
@@ -24,8 +23,6 @@ use serde_json::json;
 
 use crate::generator::ports::outbound::LlmClientPort;
 use crate::shared::models::GenerationUsage;
-#[cfg(test)]
-use crate::shared::models::is_agent_model;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(500);
 
@@ -127,13 +124,6 @@ fn read_stable(path: &Path) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn recognises_agent_models() {
-        assert!(is_agent_model("agent/handoff"));
-        assert!(!is_agent_model("openai/gpt-4o"));
-        assert!(!is_agent_model("agentless/x"));
-    }
 
     #[tokio::test]
     async fn returns_the_response_file_text() {
