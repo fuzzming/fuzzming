@@ -93,6 +93,8 @@ async fn handle_run(args: RunArgs, ui: &CliUi) -> Result<()> {
         llm_timeout_secs: resolved.llm_timeout_secs,
         full_coverage_rounds: resolved.full_coverage_rounds,
         prompt_mode: resolved.prompt_mode.clone(),
+        agent: resolved.agent,
+        agent_timeout_secs: resolved.agent_timeout_secs,
     };
     let request = SessionRequest {
         target_paths: resolved.targets.clone(),
@@ -105,17 +107,26 @@ async fn handle_run(args: RunArgs, ui: &CliUi) -> Result<()> {
         Some(n) => n.to_string(),
         None => "unlimited".to_string(),
     };
-    ui.info(&format!(
-        "model: {}  |  max rounds: {}  |  max tokens/call: {}",
-        resolved.model, resolved.max_rounds, tokens_label
-    ));
+    if resolved.agent {
+        ui.info(&format!(
+            "agent mode (no API)  |  max rounds: {}  |  answer requests in .fuzzming/agent_llm/",
+            resolved.max_rounds
+        ));
+    } else {
+        ui.info(&format!(
+            "model: {}  |  max rounds: {}  |  max tokens/call: {}",
+            resolved.model, resolved.max_rounds, tokens_label
+        ));
+    }
 
     let outcomes = match orchestrator.run(request).await {
         Ok(outcomes) => outcomes,
         Err(err) => {
             let message = format!("{err:#}");
             ui.error(&format!("FuzzMing stopped early: {message}"));
-            if message.contains("timed out") {
+            if message.contains("no agent response") {
+                ui.warn("Hint: nothing answered a request in .fuzzming/agent_llm/ in time; raise --agent-timeout-secs.");
+            } else if message.contains("timed out") {
                 ui.warn("Hint: increase --llm-timeout-secs or try a faster model.");
             } else if message.contains("litellm") || message.contains("completion failed") {
                 ui.warn("Hint: check your --llm-key and --model are correct.");
@@ -624,6 +635,16 @@ fn print_extended_help(_ui: &CliUi) {
                     "Force interactive prompts even when config exists",
                 ),
                 (
+                    "--agent",
+                    "",
+                    "Answer LLM calls through files (.fuzzming/agent_llm/), no --model/--llm-key needed",
+                ),
+                (
+                    "--agent-timeout-secs",
+                    "<N>",
+                    "With --agent: seconds to wait for each response (default: 3600)",
+                ),
+                (
                     "--demo",
                     "",
                     "Run with mock adapters, no LLM calls, no tokens spent",
@@ -650,6 +671,10 @@ fn print_extended_help(_ui: &CliUi) {
                 (
                     "fuzzming run --interactive",
                     "Force prompts even when config exists",
+                ),
+                (
+                    "fuzzming run --agent --targets src/Vault.sol --defaults",
+                    "No API key: an external agent answers each LLM request",
                 ),
                 ("fuzzming run --demo", "Mock run, no LLM calls"),
             ],
@@ -838,6 +863,8 @@ async fn run_demo() -> Result<()> {
         llm_timeout_secs: 0,
         full_coverage_rounds: 2,
         prompt_mode: PromptMode::Guided,
+        agent: false,
+        agent_timeout_secs: 0,
     };
     let request = SessionRequest {
         target_paths: vec![

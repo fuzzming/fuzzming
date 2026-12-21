@@ -68,4 +68,15 @@ pub struct SessionConfig {
     pub full_coverage_rounds: u32,
     /// Controls prompt rule verbosity — set explicitly in fuzzming.config.
     pub prompt_mode: PromptMode,
+    /// Hand every LLM call to an external agent through files in `.fuzzming/agent_llm/` instead
+    /// of calling an LLM API. `model` and `llm_key` are ignored when set.
+    #[serde(default)]
+    pub agent: bool,
+    /// Seconds to wait for the agent to answer one request.
+    #[serde(default = "default_agent_timeout_secs")]
+    pub agent_timeout_secs: u64,
+}
+
+fn default_agent_timeout_secs() -> u64 {
+    3600
 }

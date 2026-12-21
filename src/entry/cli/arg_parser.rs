@@ -69,6 +69,15 @@ pub struct RunArgs {
     #[arg(long, default_value_t = 2)]
     pub full_coverage_rounds: u32,
 
+    /// Answer LLM calls through files instead of an API: no --model/--llm-key needed. FuzzMing
+    /// writes .fuzzming/agent_llm/request-NNNN.json and waits for response-NNNN.txt
+    #[arg(long, default_value_t = false)]
+    pub agent: bool,
+
+    /// With --agent: seconds to wait for each response (default: 3600)
+    #[arg(long, default_value_t = 3600)]
+    pub agent_timeout_secs: u64,
+
     /// Run an interactive demo with mock adapters — no LLM calls, no tokens spent
     #[arg(long, default_value_t = false)]
     pub demo: bool,

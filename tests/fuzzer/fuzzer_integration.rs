@@ -35,6 +35,8 @@ fn signal_for(contract_name: &str, workspace: PathBuf) -> RoundSignal {
             llm_timeout_secs: 120,
             full_coverage_rounds: 2,
             prompt_mode: PromptMode::Guided,
+            agent: false,
+            agent_timeout_secs: 3600,
         },
         contract_name: contract_name.to_string(),
         contract_path: format!("src/{contract_name}.sol"),
